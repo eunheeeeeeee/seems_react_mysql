@@ -16,13 +16,14 @@ import {
   getRecommendedQuests,
   getTodayEmotion // 추가
 } from '../../services/QuestService';
+import UserTaskStatusService from '../../services/UserTaskStatusService';
 import { AuthContext } from '../../AuthProvider'; // AuthContext 추가
 
 const QuestPage = () => {
   const [userId, setUserId] = useState(null); // userId 상태와 setUserId 함수를 올바르게 선언
 
   // AuthContext에서 userId를 가져옵니다.
-  const { userid: authUserId } = useContext(AuthContext);
+  const { userid: authUserId, isLoggedIn, authReady } = useContext(AuthContext);
 
   // userId 상태를 authUserId와 동기화합니다.
   useEffect(() => {
@@ -413,8 +414,10 @@ const QuestPage = () => {
         setRecommendLoading(false);
       }
     };
-    fetchRecommendations();
-  }, [userId]);
+    if (authReady && isLoggedIn && userId) {
+      fetchRecommendations();
+    }
+  }, [authReady, isLoggedIn, userId]);
 
   // 오늘의 감정 불러오기
   useEffect(() => {
@@ -430,8 +433,10 @@ const QuestPage = () => {
         setTodayEmotionLoading(false);
       }
     };
-    fetchTodayEmotion();
-  }, [userId]);
+    if (authReady && isLoggedIn && userId) {
+      fetchTodayEmotion();
+    }
+  }, [authReady, isLoggedIn, userId]);
 
   // 컴포넌트 마운트 시 데이터 로드
   useEffect(() => {
@@ -439,17 +444,19 @@ const QuestPage = () => {
     const accessToken = localStorage.getItem('accessToken');
     const refreshToken = localStorage.getItem('refreshToken');
     
-    if (!accessToken || !refreshToken) {
+    if (authReady && (!accessToken || !refreshToken)) {
       setError('로그인이 필요합니다.');
       showToastMessage('로그인이 필요합니다.');
       setTimeout(() => {
-        window.location.href = '/login';
+        window.location.href = '/';
       }, 2000);
       return;
     }
     
+    if (!(authReady && isLoggedIn && userId)) return;
+    
     loadUserData();
-  }, [userId]);
+  }, [authReady, isLoggedIn, userId]);
 
   // 인라인 편집 시작
   const startEditing = (activityId, stepId, currentText) => {
@@ -1256,7 +1263,53 @@ const QuestPage = () => {
   };
 
   const analysisEmotionId = localStorage.getItem('latestAnalysisEmotionId');
-  const analysisEmotion = EMOTION_MAP[Number(analysisEmotionId)];
+  let dominantEmotionName = localStorage.getItem('latestAnalysisDominantEmotion');
+  // 감정값이 없으면 백엔드에서 최신 분석 결과를 즉시 가져와 채움
+  useEffect(() => {
+    const ensureAnalysisEmotion = async () => {
+      if (!(authReady && isLoggedIn && userId)) return;
+      const hasId = !!localStorage.getItem('latestAnalysisEmotionId');
+      const hasName = !!localStorage.getItem('latestAnalysisDominantEmotion');
+      if (hasId || hasName) return;
+      try {
+        const result = await UserTaskStatusService.getFinalAnalysisResult(userId);
+        if (result) {
+          if (result.emotionId) localStorage.setItem('latestAnalysisEmotionId', result.emotionId);
+          if (result.dominantEmotion) localStorage.setItem('latestAnalysisDominantEmotion', result.dominantEmotion);
+          // 추천과 표시 트리거를 위해 상태 변경 유도
+          setRecommendations(prev => [...prev]);
+        }
+      } catch (e) {
+        // 무시하고 userId 폴백으로 진행
+      }
+    };
+    ensureAnalysisEmotion();
+  }, [authReady, isLoggedIn, userId]);
+  dominantEmotionName = localStorage.getItem('latestAnalysisDominantEmotion');
+  // 간단 프론트 폴백 매핑
+  const EMOTION_NAME_TO_ID = {
+    '행복': 1,
+    '슬픔': 2,
+    '화남': 3,
+    '평온': 4,
+    '불안': 5,
+    '피곤': 6,
+    '고민': 7,
+    '자신감': 8,
+    // 유의어 폴백
+    '외로움': 2,
+    '우울감': 2,
+    '걱정': 5,
+    '두려움': 5,
+    '긴장': 5,
+    '짜증': 3,
+    '번아웃': 6,
+    '지침': 6,
+  };
+  const resolvedEmotionId = Number(analysisEmotionId) > 0
+    ? Number(analysisEmotionId)
+    : (dominantEmotionName && EMOTION_NAME_TO_ID[dominantEmotionName]) || null;
+  const analysisEmotion = resolvedEmotionId ? EMOTION_MAP[resolvedEmotionId] : null;
 
   return (
     <div>

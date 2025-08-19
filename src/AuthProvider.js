@@ -53,6 +53,8 @@ export const AuthProvider = ({ children }) => {
 
   // 감정 데이터 전역 상태 추가
   const [todayEmotion, setTodayEmotion] = useState(null);
+  // 초기 토큰 복원/검증 완료 여부
+  const [authReady, setAuthReady] = useState(false);
 
   // 브라우저에 이 컴포넌트가 랜더링될 때 (로드되어서 출력) 작동되는 훅임
   // window.onload = function(){ 페이지 출력될 때 자동 실행하는 코드 구문};  과 같은 기능을 수행하는 훅임
@@ -85,6 +87,7 @@ export const AuthProvider = ({ children }) => {
         setAuthInfo({ isLoggedIn: false, role: "", userid: "", username: "" });
         console.log("AuthProvider: 토큰 파싱 실패로 로그인 상태 초기화");
       }
+      setAuthReady(true);
     } else {
       // 토큰이 없으면 초기화
       localStorage.removeItem("accessToken");
@@ -96,6 +99,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.removeItem("role");
       setAuthInfo({ isLoggedIn: false, role: "", userid: "", username: "" });
       console.log("AuthProvider: 토큰 없음으로 로그인 상태 초기화");
+      setAuthReady(true);
     }
   }, []); //useEffect
 
@@ -298,11 +302,13 @@ export const AuthProvider = ({ children }) => {
       const response = await apiClient.get(`/api/emotion-logs/${authInfo.userid}`);
       
       if (response.data && response.data.length > 0) {
-        const today = new Date().toISOString().split('T')[0];
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const startOfTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
         
         const todayRecord = response.data.find(log => {
-          const logDate = new Date(log.createdAt).toISOString().split('T')[0];
-          return logDate === today;
+          const createdAt = new Date(log.createdAt);
+          return createdAt >= startOfToday && createdAt < startOfTomorrow;
         });
         
         if (todayRecord) {
@@ -355,6 +361,7 @@ export const AuthProvider = ({ children }) => {
         todayEmotion,
         fetchTodayEmotion,
         updateTodayEmotion,
+        authReady,
       }}
     >
       {children}

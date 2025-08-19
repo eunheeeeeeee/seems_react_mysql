@@ -61,8 +61,13 @@ export default function AnalysisPage() {
 
   // 분석 결과가 갱신될 때마다 latestResult.emotionId를 localStorage에 저장하는 useEffect를 추가합니다.
   useEffect(() => {
-    if (latestResult && latestResult.emotionId) {
-      localStorage.setItem('latestAnalysisEmotionId', latestResult.emotionId);
+    if (latestResult) {
+      if (latestResult.emotionId) {
+        localStorage.setItem('latestAnalysisEmotionId', latestResult.emotionId);
+      }
+      if (latestResult.dominantEmotion) {
+        localStorage.setItem('latestAnalysisDominantEmotion', latestResult.dominantEmotion);
+      }
     }
   }, [latestResult]);
 

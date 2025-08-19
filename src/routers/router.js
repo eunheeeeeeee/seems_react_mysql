@@ -19,6 +19,7 @@ import CounselingRoutes from "./counselingRoutes"; // 상담 라우터 추가
 import analysisRoutes from "./analysisRoutes"; // ⭐️ analysisRoutes 임포트
 import simulationRoutes from "./simulationRoutes"; // 시뮬레이션 라우트 추가
 import SocialAccountLinkPage from "../pages/user/SocialAccountLinkPage"; // 소셜 계정 연동 페이지
+import AccountDisabledPage from "../components/common/AccountDisabledPage";
 const AppRouter = () => {
   return (
     <Routes>
@@ -65,6 +66,9 @@ const AppRouter = () => {
       
       {/* 소셜 계정 연동 페이지 */}
       <Route path="/social-link" element={<SocialAccountLinkPage />} />
+      {/* 비활성화 계정 안내 페이지 */}
+      <Route path="/account-disabled" element={<AccountDisabledPage />} />
+      
     </Routes>
   );
 };

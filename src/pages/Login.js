@@ -30,6 +30,14 @@ function Login({ onLoginSuccess }) {
       return;
     }
 
+    // 비활성화 플래그가 있으면 안내 페이지로 유도 후 플래그 제거
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('disabled') === '1') {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      navigate('/account-disabled', { replace: true });
+      return;
+    }
+
     // URL 파라미터에서 social 파라미터 확인
     const urlParams = new URLSearchParams(window.location.search);
     const socialProvider = urlParams.get("social");
@@ -225,7 +233,7 @@ function Login({ onLoginSuccess }) {
     const left = window.screenX + (window.outerWidth - popupWidth) / 2;
     const top = window.screenY + (window.outerHeight - popupHeight) / 2;
     const popup = window.open(
-      `http://localhost:8888/seems/oauth2/authorization/${provider}`,
+      `http://localhost:8888/seems/auth/oauth2/authorization/${provider}`,
       `${provider}Login`,
       `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
     );
@@ -334,6 +342,14 @@ function Login({ onLoginSuccess }) {
 
       if (error.response) {
         console.error("서버측 에러 응답 데이터 : ", error.response.data);
+        const status = error.response?.status;
+        const errMsg = (error.response?.data?.error || '').toUpperCase();
+        if (status === 403 && (errMsg === 'ACCOUNT_DISABLED')) {
+          try { localStorage.clear(); } catch (e) {}
+          // 입력한 아이디를 전달해 FAQ 작성에 활용
+          navigate(`/account-disabled?userId=${encodeURIComponent(userId)}`, { replace: true });
+          return;
+        }
         alert(error.response.data.error || "서버 오류로 인해 로그인 실패!");
       } else if (error instanceof Error) {
         console.error("에러 메세지 :", error.message);
@@ -530,12 +546,6 @@ function Login({ onLoginSuccess }) {
           페이스 로그인
         </button>
       </div>
-
-      {/* API 연동 테스트 컴포넌트 */}
-      {/* <ApiTest /> */}
-
-      {/* 통합 소셜 로그인 모달 */}
-      {/* SocialLoginModal 컴포넌트는 이제 사용되지 않으므로 제거 */}
     </div>
   );
 }

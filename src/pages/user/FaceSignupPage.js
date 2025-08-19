@@ -10,6 +10,7 @@ const FaceSignupPage = () => {
   const navigate = useNavigate();
   const signupInfo = location.state || {}; // 전달받은 회원정보
   const { userid } = useContext(AuthContext);
+  const loggedInUserId = localStorage.getItem('loggedInUserId') || userid || signupInfo.userId;
   
   console.log('FaceSignupPage 마운트 - location.state:', location.state);
   console.log('FaceSignupPage 마운트 - signupInfo:', signupInfo);
@@ -47,7 +48,7 @@ const FaceSignupPage = () => {
         console.log('signupInfo:', signupInfo);
         console.log('AuthContext userid:', userid);
         console.log('전달받은 userId:', signupInfo.userId);
-        console.log('최종 사용할 userId:', signupInfo.userId || userid);
+        console.log('최종 사용할 userId:', loggedInUserId);
         console.log('userName:', signupInfo.userName);
         console.log('userPwd:', signupInfo.userPwd);
         console.log('phone:', signupInfo.phone);
@@ -64,22 +65,46 @@ const FaceSignupPage = () => {
         if (isExistingUser) {
           // 기존 사용자 페이스 연동
           requestData = {
-            userId: signupInfo.userId || userid,
+            userId: loggedInUserId,
             faceImageData: faceImageData,
           };
           apiEndpoint = "http://localhost:8888/seems/api/face/link";
           console.log("기존 사용자 페이스 연동 요청");
         } else {
-          // 신규 회원가입 + 페이스 등록
-          requestData = {
-            userId: signupInfo.userId || userid,
-            username: signupInfo.userName,
-            password: signupInfo.userPwd,
-            phone: signupInfo.phone,
-            faceImageData: faceImageData,
-          };
-          apiEndpoint = "http://localhost:8888/seems/api/face/signup";
-          console.log("신규 회원가입 + 페이스 등록 요청");
+          // 신규 회원가입 + 페이스 등록: 1단계(폼/멀티파트)
+          const form = new FormData();
+          form.append('userId', loggedInUserId);
+          form.append('userName', signupInfo.userName || '');
+          form.append('userPwd', signupInfo.userPwd || '');
+          form.append('phone', signupInfo.phone || '');
+          // 프로필 이미지는 회원가입 시 사용자가 선택한 값만 사용하고, 얼굴 캡처 이미지는 사용하지 않음
+          const profileBase64 = signupInfo.profileImageBase64 || signupInfo.profileImage || '';
+          if (profileBase64) {
+            // 1) 백엔드 Base64 분기용 문자열
+            form.append('profileImageBase64', profileBase64);
+            // 2) MultipartFile 분기용 파일(신뢰도 향상)
+            try {
+              const toBlob = (dataUrl) => {
+                const arr = dataUrl.split(',');
+                const mime = (arr[0].match(/:(.*?);/) || [,'image/jpeg'])[1];
+                const bstr = atob(arr[1]);
+                let n = bstr.length;
+                const u8arr = new Uint8Array(n);
+                while (n--) u8arr[n] = bstr.charCodeAt(n);
+                return new Blob([u8arr], { type: mime });
+              };
+              if (profileBase64.startsWith('data:')) {
+                const blob = toBlob(profileBase64);
+                form.append('profileImage', blob, `${loggedInUserId}_profile.jpg`);
+              }
+            } catch (e) {
+              // 파일 변환 실패는 무시하고 Base64만 전달
+            }
+          }
+          // 페이스 이미지는 별도 2단계에서 DeepFace 등록에 사용
+          requestData = form;
+          apiEndpoint = "http://localhost:8888/seems/api/face-signup";
+          console.log("신규 회원가입 + 페이스 등록 1단계(회원가입/프로필 저장)");
         }
         
         console.log("요청 데이터:", requestData);
@@ -90,18 +115,18 @@ const FaceSignupPage = () => {
         console.log("페이스 회원가입 응답:", response.data);
         setRegisterResult(response.data);
         
-        if (response.data.success) {
+        if (!isExistingUser) {
+          // 2단계: DeepFace 등록(JSON) - 얼굴 캡처 이미지를 사용
+          await axios.post('http://localhost:8888/seems/api/face/register', {
+            userId: loggedInUserId,
+            faceName: 'default',
+            faceImageData
+          });
           alert("페이스 등록 성공! 이제 페이스로그인을 사용할 수 있습니다.");
-          // 성공 시 마이페이지로 이동 (기존 사용자의 경우)
-          setTimeout(() => {
-            if (signupInfo.userId) {
-              // 기존 사용자가 페이스 연동을 위해 온 경우
-              navigate('/userprofile');
-            } else {
-              // 신규 회원가입의 경우
-              navigate('/');
-            }
-          }, 1500);
+          setTimeout(() => { navigate('/'); }, 1200);
+        } else if (response.data.success) {
+          alert("페이스 연동이 완료되었습니다.");
+          setTimeout(() => { navigate('/userprofile'); }, 1200);
         } else {
           alert("페이스 등록 실패: " + (response.data.message || "다시 시도하세요."));
         }

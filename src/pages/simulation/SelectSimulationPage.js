@@ -1,13 +1,15 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "./SelectSimulationPage.module.css";
 import UserHeader from "../../components/common/UserHeader";
 import apiClient from "../../utils/axios";
 // WarningModal은 계속 사용될 수 있으므로 유지
 import WarningModal from "../../components/modal/WarningModal";
+import { AuthContext } from "../../AuthProvider";
 
 export default function SelectSimulationPage() {
   const navigate = useNavigate();
+  const { authReady, isLoggedIn, userid } = useContext(AuthContext);
   const [userProfile, setUserProfile] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
 
@@ -21,12 +23,12 @@ export default function SelectSimulationPage() {
   const [recentSimulationSummary, setRecentSimulationSummary] = useState(null);
   const [loadingRecentSummary, setLoadingRecentSummary] = useState(true);
 
-  const loggedInUserId = localStorage.getItem("loggedInUserId");
+  const loggedInUserId = userid || localStorage.getItem("loggedInUserId");
   const userName = localStorage.getItem("userName") || "사용자";
 
   useEffect(() => {
     const fetchPageData = async () => {
-      if (!loggedInUserId) {
+      if (!(authReady && isLoggedIn && loggedInUserId)) {
         setLoadingProfile(false);
         // ✅ setLoadingScenarios 제거
         // setLoadingScenarios(false);
@@ -91,7 +93,7 @@ export default function SelectSimulationPage() {
     };
 
     fetchPageData();
-  }, [loggedInUserId]);
+  }, [authReady, isLoggedIn, loggedInUserId]);
 
   // '맞춤형 시뮬레이션 시작' 핸들러 (API 경로 변경)
   const handleStartSimulation = async () => {

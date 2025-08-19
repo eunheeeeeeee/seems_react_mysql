@@ -250,14 +250,15 @@ const EmotionRecordPage = () => {
       
       // 전역 상태 업데이트 (대시보드 동기화)
       if (response.data && response.data.length > 0) {
-        const today = new Date().toISOString().split('T')[0];
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const startOfTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
         const todayRecord = response.data.find(log => {
-          const logDate = new Date(log.createdAt).toISOString().split('T')[0];
-          return logDate === today;
+          const createdAt = new Date(log.createdAt);
+          return createdAt >= startOfToday && createdAt < startOfTomorrow;
         });
         
         console.log('감정 기록 제출 후 응답 데이터:', response.data);
-        console.log('오늘 날짜:', today);
         console.log('오늘 기록:', todayRecord);
         console.log('todayRecord.emotion:', todayRecord?.emotion);
         console.log('todayRecord.emotion 전체 구조:', JSON.stringify(todayRecord?.emotion, null, 2));

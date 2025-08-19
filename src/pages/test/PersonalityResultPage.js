@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import styles from "./PersonalityResultPage.module.css";
+import apiClient from "../../utils/axios";
 
 // ✨ 1. mbtiTitles 객체를 여기서 완전히 삭제합니다.
 
@@ -25,22 +26,9 @@ function PersonalityResultPage() {
           throw new Error("인증 토큰이 없습니다. 로그인이 필요합니다.");
         }
 
-        const response = await fetch(
-          `/seems/api/personality-test/results/${userId}`,
-          {
-            method: "GET",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
-            },
-          }
+        const { data } = await apiClient.get(
+          `/api/personality-test/results/${userId}`
         );
-
-        if (!response.ok) {
-          throw new Error(`서버 응답 오류: ${response.status}`);
-        }
-
-        const data = await response.json();
         setResultData(data);
       } catch (err) {
         setError(err.message);

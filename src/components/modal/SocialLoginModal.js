@@ -86,7 +86,7 @@ const SocialLoginModal = ({ isOpen, onClose }) => {
     setError(null);
     
     // 백엔드 OAuth2 엔드포인트로 리다이렉트
-    const authUrl = `http://localhost:8888/seems/oauth2/authorization/${provider}`;
+    const authUrl = `http://localhost:8888/seems/auth/oauth2/authorization/${provider}`;
     
     // 팝업 창으로 열기
     const popup = window.open(

@@ -347,7 +347,7 @@ import { AuthContext } from '../../AuthProvider';
           localStorage.setItem("role", event.data.role || "");
           // 3. 로그인 페이지로 이동 (대시보드 대신)
           alert("소셜 회원가입이 완료되었습니다. 로그인 페이지로 이동합니다.");
-          navigate("/login");
+          navigate("/");
         } else {
           // 신규 사용자인 경우 - 계정 연동 확인 페이지로 이동
           console.log('🚨 신규 사용자 - 계정 연동 확인 페이지로 이동');
@@ -420,7 +420,7 @@ import { AuthContext } from '../../AuthProvider';
     console.log(`${provider} 회원가입 시도`);
     
     // 백엔드 호출 후 결과를 직접 처리
-    window.location.href = `http://localhost:8888/seems/oauth2/authorization/${provider}`;
+    window.location.href = `http://localhost:8888/seems/auth/oauth2/authorization/${provider}`;
   };
 
   // 페이지가 로드될 때 현재 페이지의 내용이 JSON인지 확인
@@ -466,7 +466,7 @@ import { AuthContext } from '../../AuthProvider';
             localStorage.setItem("role", socialData.role || "");
             // 로그인 페이지로 이동 (대시보드 대신)
             alert("소셜 회원가입이 완료되었습니다. 로그인 페이지로 이동합니다.");
-            navigate("/login");
+            navigate("/");
           }
         }
       } catch (error) {
@@ -490,7 +490,7 @@ import { AuthContext } from '../../AuthProvider';
     const left = window.screenX + (window.outerWidth - popupWidth) / 2;
     const top = window.screenY + (window.outerHeight - popupHeight) / 2;
     const popup = window.open(
-      `http://localhost:8888/seems/oauth2/authorization/${provider}`,
+      `http://localhost:8888/seems/auth/oauth2/authorization/${provider}`,
       `${provider}Login`,
       `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
     );

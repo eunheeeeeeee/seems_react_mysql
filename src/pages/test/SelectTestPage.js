@@ -18,7 +18,8 @@ const SelectTestPage = () => {
   const [targetTestPath, setTargetTestPath] = useState(null);
 
   const userName = localStorage.getItem("userName") || "사용자";
-  const loggedInUserId = localStorage.getItem("loggedInUserId");
+  // 뒤로가기/로그인 방식별 저장 키 차이를 흡수: loggedInUserId 없으면 userId 사용
+  const loggedInUserId = localStorage.getItem("loggedInUserId") || localStorage.getItem("userId");
 
   useEffect(() => {
     const fetchAllLatestResults = async () => {

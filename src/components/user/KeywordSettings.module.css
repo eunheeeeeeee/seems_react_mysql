@@ -33,6 +33,10 @@
   /* 스크롤바 제거하고 모든 키워드가 보이도록 */
   max-height: none;
   overflow: visible;
+  /* 키워드가 모두 보이도록 최소 높이 설정 */
+  min-height: auto;
+  /* 그리드 아이템이 모두 표시되도록 */
+  grid-auto-rows: min-content;
 }
 
 .keywordButton {
@@ -116,6 +120,10 @@
   .keywordGrid {
     grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
     gap: 8px;
+    /* 모바일에서도 모든 키워드가 보이도록 */
+    max-height: none;
+    overflow: visible;
+    grid-auto-rows: min-content;
   }
   
   .keywordButton {

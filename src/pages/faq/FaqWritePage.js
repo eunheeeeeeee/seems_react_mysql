@@ -1,7 +1,8 @@
 // src/pages/faq/FaqWritePage.js : FAQ글 등록 페이지
 import React, { useEffect, useState, useContext } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { AuthContext } from "../../AuthProvider";
+import apiClient from "../../utils/axios";
 
 import styles from "./FaqWritePage.module.css";
 
@@ -15,6 +16,9 @@ const categoryOptions = [
 
 function FaqWritePage() {
   const { isLoggedIn, userid, secureApiRequest } = useContext(AuthContext);
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const isDisabledContext = searchParams.get('disabled') === '1';
 
   const [formData, setFormData] = useState({
     title: "",
@@ -30,13 +34,16 @@ function FaqWritePage() {
 
   //페이지가 랜더링될 때 (로딩될 때) 작동하는 훅임 (window.onload or jQuery.document.ready 와 같은 역할을 함)
   useEffect(() => {
-    if (isLoggedIn && userid) {
+    // 우선순위: 쿼리스트링 userId > AuthContext userid
+    const paramsUserId = new URLSearchParams(location.search).get('userId');
+    const effectiveUserId = paramsUserId || (isLoggedIn && userid ? userid : '');
+    if (effectiveUserId) {
       setFormData((prevFormData) => ({
         ...prevFormData,
-        userid: userid, //AuthProvider 에서 가져온 userid
+        userid: effectiveUserId,
       }));
     }
-  }, [isLoggedIn, userid]);
+  }, [isLoggedIn, userid, location.search]);
 
   //전송 버튼 눌렀을 때 작동할 핸들러
   const handleSubmit = async (e) => {
@@ -58,13 +65,22 @@ function FaqWritePage() {
     }
 
     try {
-      await secureApiRequest("/faq", {
-        method: "POST",
-        body: data,
-      });
+      if (!formData.userid || !formData.userid.trim()) {
+        alert("로그인 아이디가 확인되지 않아 문의를 등록할 수 없습니다. 다시 로그인 후 시도해주세요.");
+        return;
+      }
+      if (isDisabledContext) {
+        // 비활성화 계정 흐름: 토큰 없이 직접 전송
+        await apiClient.post("/faq", data);
+      } else {
+        await secureApiRequest("/faq", {
+          method: "POST",
+          body: data,
+        });
+      }
 
       alert("새 문의글 등록 성공");
-      navigate("/faq"); //목록 페이지로 이동
+      navigate("/faq");
     } catch (error) {
       console.error("문의글 등록 실패 : ", error);
       alert("새 문의글 등록 실패");
@@ -147,16 +163,25 @@ function FaqWritePage() {
         <input
           type="reset"
           value="작성취소"
-          onClick={() => setFormData({ ...formData, content: "" })}
+          onClick={(e) => {
+            e.preventDefault();
+            if (isDisabledContext) {
+              navigate('/account-disabled');
+            } else {
+              setFormData({ ...formData, content: "" });
+            }
+          }}
         />{" "}
         &nbsp;
-        <input
-          type="button"
-          value="목록"
-          onClick={() => {
-            navigate(-1);
-          }}
-        />
+        {!isDisabledContext && (
+          <input
+            type="button"
+            value="목록"
+            onClick={() => {
+              navigate(-1);
+            }}
+          />
+        )}
       </div>
     </form>
   );

@@ -27,19 +27,13 @@ apiClient.interceptors.request.use(
     const accessToken = localStorage.getItem("accessToken");
     const refreshToken = localStorage.getItem("refreshToken");
 
-    // 토큰이 유효한 경우에만 헤더에 추가
-    if (accessToken && refreshToken && 
-        accessToken !== 'undefined' && accessToken.trim() !== '' &&
-        refreshToken !== 'undefined' && refreshToken.trim() !== '') {
+    // AccessToken 이 있으면 Authorization 헤더 추가 (RefreshToken 유무와 무관)
+    if (accessToken && accessToken !== 'undefined' && accessToken.trim() !== '') {
       config.headers["Authorization"] = `Bearer ${accessToken}`; //빽틱 사용해야 함
+    }
+    // RefreshToken 은 있으면 추가 (없어도 무시)
+    if (refreshToken && refreshToken !== 'undefined' && refreshToken.trim() !== '') {
       config.headers["RefreshToken"] = `Bearer ${refreshToken}`; //빽틱 사용해야 함
-    } else {
-      // 유효하지 않은 토큰이 있는 경우 제거
-      if (accessToken === 'undefined' || refreshToken === 'undefined') {
-        // console.warn('유효하지 않은 토큰 감지, localStorage 정리');
-        localStorage.removeItem("accessToken");
-        localStorage.removeItem("refreshToken");
-      }
     }
 
     // console.log("Axios 요청 설정 : ", config);
@@ -83,6 +77,26 @@ apiClient.interceptors.response.use(
     return response;
   },
   async (error) => {
+    const status = error.response?.status;
+    const err = (error.response?.data?.error || '').toUpperCase();
+
+    // 계정 비활성화 응답 처리
+    if (
+      status === 403 && (
+        err === 'ACCOUNT_DISABLED' ||
+        (typeof error.response?.data?.error === 'string' && (
+          error.response.data.error.includes('비활성') ||
+          error.response.data.error.includes('정지')
+        ))
+      )
+    ) {
+      try {
+        localStorage.clear();
+      } catch (e) {}
+      // 히스토리에 현재 페이지를 남기지 않도록 replace 사용
+      window.location.replace('/account-disabled');
+      return Promise.reject(error);
+    }
     // 요청이 실패해서, fail 코드가 전송왔을 때 공통 처리 내용 작성함
     // console.error("Axios 응답 에러 : ", error);
 
@@ -109,10 +123,7 @@ apiClient.interceptors.response.use(
       const accessToken = localStorage.getItem("accessToken");
       const refreshToken = localStorage.getItem("refreshToken");
       
-      if (!accessToken || !refreshToken || 
-          accessToken === 'undefined' || refreshToken === 'undefined' ||
-          accessToken.trim() === '' || refreshToken.trim() === '') {
-        console.log("토큰이 없는 사용자 - 세션 만료 모달 표시 안함");
+      if (!accessToken || accessToken === 'undefined' || accessToken.trim() === '') {
         return Promise.reject(error);
       }
 
@@ -124,12 +135,9 @@ apiClient.interceptors.response.use(
           const accessToken = localStorage.getItem("accessToken");
           const refreshToken = localStorage.getItem("refreshToken");
 
-          // 토큰 유효성 검증
-          if (!accessToken || !refreshToken || 
-              accessToken === 'undefined' || refreshToken === 'undefined' ||
-              accessToken.trim() === '' || refreshToken.trim() === '') {
-            // console.error('유효하지 않은 토큰으로 재발급 요청 불가');
-            throw new Error('Invalid tokens');
+          // AccessToken 이 없으면 재발급 불가
+          if (!accessToken || accessToken === 'undefined' || accessToken.trim() === '') {
+            throw new Error('Invalid access token');
           }
 
           const response = await axios.post(
@@ -138,7 +146,9 @@ apiClient.interceptors.response.use(
             {
               headers: {
                 Authorization: `Bearer ${accessToken}`,
-                RefreshToken: `Bearer ${refreshToken}`,
+                ...(refreshToken && refreshToken !== 'undefined' && refreshToken.trim() !== ''
+                  ? { RefreshToken: `Bearer ${refreshToken}` }
+                  : {}),
               },
             }
           );
@@ -162,35 +172,24 @@ apiClient.interceptors.response.use(
 
           return true;
         } catch (error) {
-          // console.error("토큰 재발급 실패:", error);
-          
-          // 현재 페이지가 로그인 페이지인지 확인
           const currentPath = window.location.pathname;
           const isLoginPage = currentPath === '/' || currentPath === '/login';
-          
-          // 로그인 페이지가 아닌 경우에만 세션 만료 알림 표시
           if (!isLoginPage) {
-            // 세션 만료 모달이 설정되어 있으면 모달 표시, 아니면 기본 confirm 사용
             if (showSessionExpiredModal) {
               showSessionExpiredModal();
             } else {
               const shouldExtendSession = window.confirm(
                 "세션이 만료되었습니다.\n\n다시 로그인해주세요."
               );
-              
               if (shouldExtendSession) {
-                // 사용자가 확인을 클릭한 경우 로그인 페이지로 이동
                 localStorage.clear();
                 window.location.href = "/";
               } else {
-                // 사용자가 취소를 클릭한 경우에도 로그인 페이지로 이동
                 localStorage.clear();
                 window.location.href = "/";
               }
             }
           } else {
-            // 로그인 페이지에서는 조용히 처리
-            // console.log("로그인 페이지에서 토큰 재발급 실패 - 알림창 표시 안함");
             localStorage.clear();
           }
           
@@ -199,7 +198,6 @@ apiClient.interceptors.response.use(
       }
 
       if (reissued) {
-        // 새로운 토큰으로 원래 요청 재시도
         const newAccessToken = localStorage.getItem("accessToken");
         error.config.headers.Authorization = `Bearer ${newAccessToken}`;
         return apiClient(error.config);

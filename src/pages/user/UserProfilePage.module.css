@@ -384,6 +384,15 @@ body {
   background: #e63946;
 }
 
+/* New utility classes for consistency */
+.faceLinkButton {
+  composes: editButton;
+}
+
+.faceUnlinkButton {
+  composes: deleteButton;
+}
+
 .settingsGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));

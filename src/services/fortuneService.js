@@ -80,7 +80,7 @@ export const getTodayMessage = async (userId) => {
 // 일일 행운 메시지 생성 (AI 서비스 호출)
 export const generateDailyMessage = async (keyword, model = 'gpt-3.5-turbo') => {
   try {
-    const response = await apiClient.post('/api/emotion/daily-message', {
+    const response = await apiClient.post('/api/fortune/daily-message', {
       keyword: keyword,
       model: model
     });

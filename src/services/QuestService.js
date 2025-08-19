@@ -231,12 +231,35 @@ export const deleteQuest = async (questId, userId) => {
 // 맞춤형 추천 퀘스트 조회 (userId 또는 emotionId 기반)
 export const getRecommendedQuests = async (userId, emotionId) => {
   try {
-    let response;
-    if (emotionId) {
-      response = await apiClient.get(`/api/quest-recommendations?emotionId=${emotionId}`);
-    } else {
-      response = await apiClient.get(`/api/quest-recommendations?userId=${userId}`);
+    let id = Number(emotionId);
+    if (!Number.isFinite(id) || id <= 0) {
+      // 프론트 폴백: dominantEmotion을 근사 매핑하여 emotionId로 변환 시도
+      const name = localStorage.getItem('latestAnalysisDominantEmotion');
+      const NAME_TO_ID = {
+        '행복': 1,
+        '슬픔': 2,
+        '화남': 3,
+        '평온': 4,
+        '불안': 5,
+        '피곤': 6,
+        '고민': 7,
+        '자신감': 8,
+        '외로움': 2,
+        '우울감': 2,
+        '걱정': 5,
+        '두려움': 5,
+        '긴장': 5,
+        '짜증': 3,
+        '번아웃': 6,
+        '지침': 6,
+      };
+      if (name && NAME_TO_ID[name]) id = NAME_TO_ID[name];
     }
+    const useEmotion = Number.isFinite(id) && id > 0;
+    const url = useEmotion
+      ? `/api/quest-recommendations?emotionId=${id}`
+      : `/api/quest-recommendations?userId=${userId}`;
+    const response = await apiClient.get(url);
     return response.data;
   } catch (error) {
     console.error('추천 퀘스트 조회 에러:', error);
